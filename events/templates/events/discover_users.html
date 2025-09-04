@@ -1,0 +1,209 @@
+{% extends 'events/base.html' %}
+{% load static %}
+
+{% block title %}Discover Users{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2>👥 Discover Users</h2>
+            <p class="text-muted">Find and connect with other sports enthusiasts!</p>
+        </div>
+    </div>
+    
+    <!-- Search and Filter Form -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <form method="get" class="row g-3">
+                        <div class="col-md-6">
+                            <label for="search" class="form-label">Search Users</label>
+                            <input type="text" class="form-control" id="search" name="search" 
+                                   value="{{ search_query }}" placeholder="Search by username or name...">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="sport" class="form-label">Filter by Sport</label>
+                            <select class="form-select" id="sport" name="sport">
+                                <option value="">All Sports</option>
+                                {% for sport in sports %}
+                                    <option value="{{ sport.name }}" {% if sport_filter == sport.name %}selected{% endif %}>
+                                        {{ sport.icon }} {{ sport.display_name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100">Search</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Users Grid -->
+    <div class="row mt-4">
+        {% if page_obj %}
+            {% for user in page_obj %}
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body text-center">
+                            <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 80px; height: 80px;">
+                                <i class="fas fa-user fa-2x text-white"></i>
+                            </div>
+                            
+                            <h6 class="card-title mb-1">
+                                <a href="{% url 'profile_view' user.username %}" class="text-decoration-none">
+                                    {{ user.get_full_name|default:user.username }}
+                                </a>
+                            </h6>
+                            <p class="text-muted small mb-2">@{{ user.username }}</p>
+                            
+                            {% if user.userprofile.bio %}
+                                <p class="card-text small text-muted">{{ user.userprofile.bio|truncatewords:15 }}</p>
+                            {% endif %}
+                            
+                            <!-- Preferred Sports -->
+                            {% if user.userprofile.preferred_sports.exists %}
+                                <div class="mb-3">
+                                    {% for sport in user.userprofile.preferred_sports.all|slice:":3" %}
+                                        <span class="badge bg-secondary me-1">{{ sport.icon }}</span>
+                                    {% endfor %}
+                                    {% if user.userprofile.preferred_sports.count > 3 %}
+                                        <span class="badge bg-light text-dark">+{{ user.userprofile.preferred_sports.count|add:"-3" }}</span>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                            
+                            <!-- Stats -->
+                            <div class="row text-center mb-3">
+                                <div class="col-4">
+                                    <div class="h6 text-primary mb-0">{{ user.userprofile.events_attended }}</div>
+                                    <small class="text-muted">Events</small>
+                                </div>
+                                <div class="col-4">
+                                    <div class="h6 text-success mb-0">{{ user.userprofile.events_created }}</div>
+                                    <small class="text-muted">Created</small>
+                                </div>
+                                <div class="col-4">
+                                    <div class="h6 text-info mb-0">{{ user.userprofile.carbon_saved_kg|floatformat:0 }}</div>
+                                    <small class="text-muted">kg CO₂</small>
+                                </div>
+                            </div>
+                            
+                            <!-- Add Friend Button -->
+                            {% if user.id in pending_requests %}
+                                <button class="btn btn-warning btn-sm w-100" disabled>
+                                    <i class="fas fa-clock me-1"></i>Request Sent
+                                </button>
+                            {% else %}
+                                <button class="btn btn-outline-primary btn-sm w-100 add-friend-btn" 
+                                        data-username="{{ user.username }}">
+                                    <i class="fas fa-user-plus me-1"></i>Add Friend
+                                </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-12">
+                <div class="text-center py-5">
+                    <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">No users found</h5>
+                    <p class="text-muted">Try adjusting your search criteria or check back later for new users.</p>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+    
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+        <div class="row mt-4">
+            <div class="col-12">
+                <nav aria-label="User discovery pagination">
+                    <ul class="pagination justify-content-center">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if sport_filter %}&sport={{ sport_filter }}{% endif %}">First</a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sport_filter %}&sport={{ sport_filter }}{% endif %}">Previous</a>
+                            </li>
+                        {% endif %}
+                        
+                        <li class="page-item active">
+                            <span class="page-link">
+                                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                            </span>
+                        </li>
+                        
+                        {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sport_filter %}&sport={{ sport_filter }}{% endif %}">Next</a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sport_filter %}&sport={{ sport_filter }}{% endif %}">Last</a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('click', function(e) {
+    if (e.target.closest('.add-friend-btn')) {
+        e.preventDefault();
+        const button = e.target.closest('.add-friend-btn');
+        const username = button.getAttribute('data-username');
+        
+        // Disable button to prevent multiple clicks
+        button.disabled = true;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Sending...';
+        
+        // Get CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                         document.querySelector('meta[name=csrf-token]')?.getAttribute('content') ||
+                         '{{ csrf_token }}';
+        
+        // Send friend request
+        fetch(`/friend-request/${username}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                button.innerHTML = '<i class="fas fa-check me-1"></i>Request Sent';
+                button.classList.remove('btn-outline-primary');
+                button.classList.add('btn-warning');
+                button.disabled = true;
+            } else {
+                button.innerHTML = '<i class="fas fa-user-plus me-1"></i>Add Friend';
+                button.disabled = false;
+                alert('Error sending friend request: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            button.innerHTML = '<i class="fas fa-user-plus me-1"></i>Add Friend';
+            button.disabled = false;
+            alert('Error sending friend request. Please try again.');
+        });
+    }
+});
+</script>
+{% endblock %}

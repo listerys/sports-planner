@@ -1,0 +1,133 @@
+{% extends "events/base.html" %}
+{% load crispy_forms_tags %}
+{% block content %}
+<div class="row">
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h4 class="mb-3">Create Event</h4>
+        <form method="post" id="create-form">{% csrf_token %}
+          {{ form|crispy }}
+          <button class="btn btn-success">Create Event</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h6>Select Venue</h6>
+        <p class="mb-2">Choose a venue from the map below. Venues are filtered based on the selected sport.</p>
+        <div id="venue-map" style="height: 300px; width: 100%;"></div>
+        <div class="mt-2">
+          <small class="text-muted">Click on a venue marker to see details</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet CSS and JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// Initialize map centered on NYC
+let map = L.map('venue-map').setView([40.7128, -74.0060], 11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+// Store venue markers
+let venueMarkers = [];
+let venueData = [];
+
+// Function to load venues
+async function loadVenues() {
+  try {
+    const response = await fetch('/api/venues/');
+    const venues = await response.json();
+    venueData = venues;
+    displayVenues(venues);
+  } catch (error) {
+    console.error('Error loading venues:', error);
+  }
+}
+
+// Function to display venues on map
+function displayVenues(venues) {
+  // Clear existing markers
+  venueMarkers.forEach(marker => map.removeLayer(marker));
+  venueMarkers = [];
+  
+  venues.forEach(venue => {
+    const marker = L.marker([venue.latitude, venue.longitude])
+      .bindPopup(`
+        <strong>${venue.name}</strong><br>
+        ${venue.address}<br>
+        ${venue.is_indoor ? 'Indoor' : 'Outdoor'}<br>
+        Sports: ${venue.sports_supported.join(', ') || 'All sports'}
+      `)
+      .addTo(map);
+    
+    venueMarkers.push(marker);
+    
+    // Add click event to select venue
+    marker.on('click', () => {
+      document.getElementById('id_venue').value = venue.id;
+      // Highlight selected venue
+      venueMarkers.forEach(m => m.setIcon(L.Icon.Default()));
+      marker.setIcon(L.Icon.Default({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png' }));
+    });
+  });
+}
+
+// Function to filter venues by sport
+function filterVenuesBySport(sport) {
+  if (!sport) {
+    displayVenues(venueData);
+    return;
+  }
+  
+  const filteredVenues = venueData.filter(venue => 
+    venue.sports_supported.length === 0 || venue.sports_supported.includes(sport)
+  );
+  displayVenues(filteredVenues);
+}
+
+// Load venues when page loads
+loadVenues();
+
+// Filter venues when sport changes
+document.getElementById('id_sport').addEventListener('change', function() {
+  // Some forms use numeric IDs for value; our venues use sport slugs (e.g., 'soccer').
+  // If the value looks numeric, fallback to the option text lowercased.
+  var val = this.value;
+  var sport = (/^\d+$/.test(val)) ? (this.options[this.selectedIndex].textContent || '').trim().toLowerCase() : val;
+  filterVenuesBySport(sport);
+});
+
+// Update venue field when venue is selected from map
+document.getElementById('id_venue').addEventListener('change', function() {
+  const selectedVenueId = this.value;
+  if (selectedVenueId) {
+    const selectedVenue = venueData.find(v => v.id == selectedVenueId);
+    if (selectedVenue) {
+      // Center map on selected venue
+      map.setView([selectedVenue.latitude, selectedVenue.longitude], 15);
+      
+      // Highlight selected venue
+      venueMarkers.forEach(marker => {
+        if (marker.getLatLng().lat === selectedVenue.latitude && 
+            marker.getLatLng().lng === selectedVenue.longitude) {
+          marker.setIcon(L.Icon.Default({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png' }));
+        } else {
+          marker.setIcon(L.Icon.Default());
+        }
+      });
+    }
+  }
+});
+</script>
+{% endblock %}

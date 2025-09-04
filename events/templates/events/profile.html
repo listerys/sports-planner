@@ -1,0 +1,162 @@
+{% extends 'events/base.html' %}
+{% load static %}
+
+{% block title %}{{ profile_user.username }}'s Profile{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-body text-center">
+                    {% if profile.profile_picture %}
+                        <img src="{{ profile.profile_picture.url }}" class="rounded-circle mb-3" width="150" height="150" alt="Profile Picture">
+                    {% else %}
+                        <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center mb-3 mx-auto" style="width: 150px; height: 150px;">
+                            <i class="fas fa-user fa-3x text-white"></i>
+                        </div>
+                    {% endif %}
+                    
+                    <h4>{{ profile_user.get_full_name|default:profile_user.username }}</h4>
+                    <p class="text-muted">@{{ profile_user.username }}</p>
+                    
+                    {% if profile.bio %}
+                        <p class="text-muted">{{ profile.bio }}</p>
+                    {% endif %}
+                    
+                    <!-- Friend request button -->
+                    {% if profile_user != user and friendship_status != 'accepted' %}
+                        {% if friendship_status == 'pending' %}
+                            <span class="badge bg-warning">Friend Request Pending</span>
+                        {% elif friendship_status == 'declined' %}
+                            <span class="badge bg-danger">Request Declined</span>
+                        {% elif friendship_status == 'blocked' %}
+                            <span class="badge bg-dark">Blocked</span>
+                        {% else %}
+                            <form method="post" action="{% url 'send_friend_request' profile_user.username %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="fas fa-user-plus"></i> Add Friend
+                                </button>
+                            </form>
+                        {% endif %}
+                    {% elif profile_user == user %}
+                        <a href="{% url 'profile_edit' %}" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-edit"></i> Edit Profile
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Stats -->
+            <div class="card shadow-sm mt-3">
+                <div class="card-body">
+                    <h6 class="card-title">Stats</h6>
+                    <div class="row text-center">
+                        <div class="col-4">
+                            <div class="h5 text-primary">{{ profile.events_attended }}</div>
+                            <small class="text-muted">Events</small>
+                        </div>
+                        <div class="col-4">
+                            <div class="h5 text-success">{{ profile.events_created }}</div>
+                            <small class="text-muted">Created</small>
+                        </div>
+                        <div class="col-4">
+                            <div class="h5 text-info">{{ profile.carbon_saved_kg|floatformat:1 }}</div>
+                            <small class="text-muted">kg CO₂</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Preferred Sports -->
+            {% if profile.preferred_sports.exists %}
+            <div class="card shadow-sm mt-3">
+                <div class="card-body">
+                    <h6 class="card-title">Preferred Sports</h6>
+                    {% for sport in profile.preferred_sports.all %}
+                        <span class="badge bg-secondary me-1 mb-1">{{ sport.icon }} {{ sport.display_name }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Achievements -->
+            {% if profile.achievements %}
+            <div class="card shadow-sm mt-3">
+                <div class="card-body">
+                    <h6 class="card-title">Achievements</h6>
+                    {% for achievement in profile.achievements %}
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="me-2">{{ achievement.icon|default:"🏆" }}</span>
+                            <div>
+                                <div class="fw-bold">{{ achievement.name }}</div>
+                                <small class="text-muted">{{ achievement.description }}</small>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="col-lg-8">
+            <!-- Recent Events -->
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Events Attended</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_events %}
+                        {% for event in recent_events %}
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="me-3">
+                                    <span class="fs-4">{{ event.sport.icon }}</span>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <a href="{% url 'event_detail' event.pk %}" class="text-decoration-none">
+                                            {{ event.sport.display_name }} @ {{ event.venue.name|default:"Unknown Venue" }}
+                                        </a>
+                                    </h6>
+                                    <small class="text-muted">{{ event.datetime|date:"M d, Y g:i A" }}</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No recent events attended.</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Created Events -->
+            <div class="card shadow-sm mt-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Events Created</h5>
+                </div>
+                <div class="card-body">
+                    {% if created_events %}
+                        {% for event in created_events %}
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="me-3">
+                                    <span class="fs-4">{{ event.sport.icon }}</span>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <a href="{% url 'event_detail' event.pk %}" class="text-decoration-none">
+                                            {{ event.sport.display_name }} @ {{ event.venue.name|default:"Unknown Venue" }}
+                                        </a>
+                                    </h6>
+                                    <small class="text-muted">{{ event.datetime|date:"M d, Y g:i A" }} • {{ event.participants.count }} participants</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No events created yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

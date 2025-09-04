@@ -1,0 +1,156 @@
+{% extends 'events/base.html' %}
+{% load static %}
+
+{% block title %}{{ venue.name }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h2>{{ venue.name }}</h2>
+                    <p class="text-muted">{{ venue.address }}</p>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Type:</strong> 
+                            {% if venue.is_indoor %}
+                                <span class="badge bg-info">Indoor</span>
+                            {% else %}
+                                <span class="badge bg-success">Outdoor</span>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Average Rating:</strong> 
+                            {% if avg_rating > 0 %}
+                                <span class="text-warning">
+                                    {% for i in "12345" %}
+                                        {% if forloop.counter <= avg_rating %}
+                                            ★
+                                        {% else %}
+                                            ☆
+                                        {% endif %}
+                                    {% endfor %}
+                                </span>
+                                ({{ avg_rating }}/5)
+                            {% else %}
+                                <span class="text-muted">No ratings yet</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    {% if venue.description %}
+                        <p>{{ venue.description }}</p>
+                    {% endif %}
+                    
+                    {% if venue.sports_supported %}
+                        <div class="mb-3">
+                            <strong>Supported Sports:</strong>
+                            {% for sport in venue.sports_supported %}
+                                <span class="badge bg-secondary me-1">{{ sport }}</span>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'add_venue_review' venue.id %}" class="btn btn-primary">
+                            <i class="fas fa-star"></i> Write Review
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Reviews -->
+            <div class="card shadow-sm mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Reviews ({{ reviews|length }})</h5>
+                </div>
+                <div class="card-body">
+                    {% if reviews %}
+                        {% for review in reviews %}
+                            <div class="border-bottom pb-3 mb-3">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <div>
+                                        <h6 class="mb-1">{{ review.user.get_full_name|default:review.user.username }}</h6>
+                                        <span class="text-warning">
+                                            {% for i in "12345" %}
+                                                {% if forloop.counter <= review.rating %}
+                                                    ★
+                                                {% else %}
+                                                    ☆
+                                                {% endif %}
+                                            {% endfor %}
+                                        </span>
+                                    </div>
+                                    <small class="text-muted">{{ review.created_at|date:"M d, Y" }}</small>
+                                </div>
+                                {% if review.comment %}
+                                    <p class="mb-0">{{ review.comment }}</p>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No reviews yet. Be the first to review this venue!</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <!-- Upcoming Events -->
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5 class="mb-0">Upcoming Events</h5>
+                </div>
+                <div class="card-body">
+                    {% if upcoming_events %}
+                        {% for event in upcoming_events %}
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="me-3">
+                                    <span class="fs-4">{{ event.sport.icon }}</span>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <a href="{% url 'event_detail' event.pk %}" class="text-decoration-none">
+                                            {{ event.sport.display_name }}
+                                        </a>
+                                    </h6>
+                                    <small class="text-muted">{{ event.datetime|date:"M d, g:i A" }}</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No upcoming events at this venue.</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Map -->
+            <div class="card shadow-sm mt-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Location</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div id="venueMap" style="height: 300px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof L !== 'undefined') {
+        var map = L.map('venueMap').setView([{{ venue.latitude }}, {{ venue.longitude }}], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        var venueMarker = L.marker([{{ venue.latitude }}, {{ venue.longitude }}]).addTo(map);
+        venueMarker.bindPopup('<strong>{{ venue.name }}</strong><br>{{ venue.address }}');
+    }
+});
+</script>
+{% endblock %}

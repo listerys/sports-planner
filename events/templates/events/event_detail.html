@@ -1,0 +1,382 @@
+{% extends "events/base.html" %}
+
+{% block content %}
+     <!-- Event data container for JavaScript -->
+     <div id="event-data" 
+          data-id="{{ event.id|default:0 }}"
+          data-sport="{{ event.sport.name|default:'soccer'|escapejs }}"
+          data-datetime="{{ event.datetime|date:'Y-m-d\TH:i:s' }}Z"
+          data-lat="{{ event.latitude_display|default:40.7128 }}"
+          data-lon="{{ event.longitude_display|default:-74.0060 }}"
+          data-is-indoor="{% if event.is_indoor_display %}true{% else %}false{% endif %}"
+          data-location-text="{{ event.location_text_display|escapejs }}"
+          style="display: none;">
+     </div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <span class="badge text-bg-success">{{ event.get_sport_display }}</span>
+            <h4 class="mb-0">{{ event.location_text_display }}</h4>
+            <small class="text-muted">{{ event.datetime|date:"M d, Y H:i" }} • {% if event.is_indoor_display %}Indoor{% else %}Outdoor{% endif %}</small>
+          </div>
+          <div>
+            <form action="{% url 'event_rsvp' event.pk %}" method="post">{% csrf_token %}
+              {% if user in event.participants.all %}
+                <button class="btn btn-outline-danger">Leave</button>
+              {% else %}
+                <button class="btn btn-primary">Join</button>
+              {% endif %}
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <h5 class="mb-3">Map & Venues</h5>
+        <div id="map"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <h5 class="mb-2">Weather</h5>
+        <div id="weatherBox" class="small text-muted">Loading forecast…</div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <h5 class="mb-2">Suggestions</h5>
+        <div id="suggBox" class="small text-muted">Loading suggestions…</div>
+      </div>
+    </div>
+    
+    <!-- Social Features -->
+    {% if user.is_authenticated %}
+    <div class="card shadow-sm mt-3">
+      <div class="card-body">
+        <h5 class="mb-3">Social</h5>
+        <div class="d-flex gap-2 flex-wrap">
+          {% if user in event.participants.all %}
+            <a href="{% url 'add_event_review' event.id %}" class="btn btn-outline-primary btn-sm">
+              <i class="fas fa-star"></i> Review Event
+            </a>
+            <a href="{% url 'add_event_photo' event.id %}" class="btn btn-outline-success btn-sm">
+              <i class="fas fa-camera"></i> Add Photo
+            </a>
+          {% endif %}
+          {% if event.venue %}
+            <a href="{% url 'venue_detail' event.venue.id %}" class="btn btn-outline-info btn-sm">
+              <i class="fas fa-map-marker-alt"></i> View Venue
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    
+    <!-- Participants List -->
+    <div class="card shadow-sm mt-3">
+      <div class="card-header">
+        <h5 class="mb-0">Participants ({{ event.participants.count }}{% if event.max_participants %}/{{ event.max_participants }}{% endif %})</h5>
+      </div>
+      <div class="card-body">
+        {% if event.participants.exists %}
+          <div class="row">
+            {% for participant in event.participants.all %}
+              <div class="col-12 mb-2">
+                <div class="d-flex align-items-center p-2 border rounded">
+                  <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                    <i class="fas fa-user text-white"></i>
+                  </div>
+                  <div class="flex-grow-1">
+                    <div class="fw-bold">
+                      <a href="{% url 'profile_view' participant.username %}" class="text-decoration-none">
+                        {{ participant.get_full_name|default:participant.username }}
+                      </a>
+                    </div>
+                    <small class="text-muted">@{{ participant.username }}</small>
+                  </div>
+                                      {% if user.is_authenticated and participant != user %}
+                      <div class="ms-2">
+                        <button class="btn btn-outline-primary btn-sm add-friend-btn" 
+                                data-username="{{ participant.username }}" 
+                                title="Add Friend">
+                          <i class="fas fa-user-plus me-1"></i>Add
+                        </button>
+                      </div>
+                    {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted">No participants yet. Be the first to join!</p>
+        {% endif %}
+      </div>
+    </div>
+    
+    <!-- Event Reviews -->
+    {% if event.reviews.exists %}
+    <div class="card shadow-sm mt-3">
+      <div class="card-header">
+        <h5 class="mb-0">Reviews ({{ event.reviews.count }})</h5>
+      </div>
+      <div class="card-body">
+        {% for review in event.reviews.all|slice:":3" %}
+          <div class="border-bottom pb-2 mb-2">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <h6 class="mb-1">{{ review.user.get_full_name|default:review.user.username }}</h6>
+                <span class="text-warning">
+                  {% for i in "12345" %}
+                    {% if forloop.counter <= review.rating %}
+                      ★
+                    {% else %}
+                      ☆
+                    {% endif %}
+                  {% endfor %}
+                </span>
+              </div>
+              <small class="text-muted">{{ review.created_at|date:"M d" }}</small>
+            </div>
+            {% if review.comment %}
+              <p class="mb-0 small">{{ review.comment|truncatewords:20 }}</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+        {% if event.reviews.count > 3 %}
+          <small class="text-muted">And {{ event.reviews.count|add:"-3" }} more reviews...</small>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    
+    <!-- Event Photos -->
+    {% if event.photos.exists %}
+    <div class="card shadow-sm mt-3">
+      <div class="card-header">
+        <h5 class="mb-0">Photos ({{ event.photos.count }})</h5>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          {% for photo in event.photos.all|slice:":4" %}
+            <div class="col-6 col-md-3 mb-2">
+              <img src="{{ photo.photo.url }}" class="img-fluid rounded" alt="Event photo" style="height: 80px; object-fit: cover;">
+            </div>
+          {% endfor %}
+        </div>
+        {% if event.photos.count > 4 %}
+          <small class="text-muted">And {{ event.photos.count|add:"-4" }} more photos...</small>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    
+  </div>
+</div>
+
+<script type="text/javascript">
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Page loaded, initializing...');
+    
+         // Configuration
+     var FASTAPI = '{{ FASTAPI_BASE_URL|default:"http://127.0.0.1:8001" }}';
+     
+     // Get event data from data attributes to avoid JavaScript linting issues
+     var eventElement = document.getElementById('event-data');
+     var EVENT = {
+         id: parseInt(eventElement.dataset.id) || 0,
+         sport: eventElement.dataset.sport || 'soccer',
+         dt: eventElement.dataset.datetime || '',
+         lat: parseFloat(eventElement.dataset.lat) || 40.7128,
+         lon: parseFloat(eventElement.dataset.lon) || -74.0060,
+         is_indoor: eventElement.dataset.isIndoor === 'true',
+         location_text: eventElement.dataset.locationText || 'Unknown Location'
+     };
+     
+     // Format datetime for API calls
+     function formatDateTimeForAPI(datetimeStr) {
+         // Convert Django datetime format to ISO format
+         if (datetimeStr && datetimeStr.includes('T')) {
+             // Already in ISO-like format, just ensure it's UTC
+             return datetimeStr.replace('Z', '+00:00');
+         }
+         return datetimeStr;
+     }
+    
+    console.log('Configuration:', { FASTAPI, EVENT });
+    
+    // Initialize map if Leaflet is available
+    if (typeof L !== 'undefined') {
+        console.log('Initializing map...');
+        
+        var map = L.map('map').setView([EVENT.lat, EVENT.lon], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        var eventMarker = L.marker([EVENT.lat, EVENT.lon]).addTo(map);
+        eventMarker.bindPopup('Event Location: ' + EVENT.location_text);
+        
+        
+        console.log('Map initialized successfully');
+    } else {
+        console.error('Leaflet library not available');
+        document.getElementById('map').innerHTML = '<p class="text-danger">Map library not loaded</p>';
+    }
+    
+    // Load weather data
+    function loadWeather() {
+        console.log('Loading weather...');
+        
+        var formattedDt = formatDateTimeForAPI(EVENT.dt);
+        var weatherUrl = FASTAPI + '/weather/' + EVENT.lat + ',' + EVENT.lon + '/' + encodeURIComponent(formattedDt);
+        console.log('Weather URL:', weatherUrl);
+        console.log('Formatted datetime:', formattedDt);
+        
+        fetch(weatherUrl)
+            .then(function(response) {
+                if (!response.ok) {
+                    throw new Error('Weather API responded with status: ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function(data) {
+                console.log('Weather data:', data);
+                
+                var html = '<div><strong>' + data.summary + '</strong></div>';
+                html += '<div>Temp: ' + data.temp_c + '°C • Precip: ' + data.precip_mm + ' mm • Risk: <strong>' + data.risk_level + '</strong></div>';
+                
+                if (data.alert) {
+                    html += '<div class="mt-1 text-danger">' + data.alert + '</div>';
+                }
+                
+                document.getElementById('weatherBox').innerHTML = html;
+            })
+            .catch(function(error) {
+                console.error('Weather loading error:', error);
+                document.getElementById('weatherBox').textContent = 'Weather unavailable: ' + error.message;
+            });
+    }
+    
+    // Load suggestions
+    function loadSuggestions() {
+        console.log('Loading suggestions...');
+        
+        var suggestionsUrl = FASTAPI + '/suggestions';
+        var requestData = {
+            sport: EVENT.sport,
+            datetime: formatDateTimeForAPI(EVENT.dt),
+            lat: EVENT.lat,
+            lon: EVENT.lon,
+            is_indoor: EVENT.is_indoor
+        };
+        
+        console.log('Suggestions request:', requestData);
+        
+        fetch(suggestionsUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(requestData)
+        })
+        .then(function(response) {
+            if (!response.ok) {
+                throw new Error('Suggestions API responded with status: ' + response.status);
+            }
+            return response.json();
+        })
+        .then(function(data) {
+            console.log('Suggestions data:', data);
+            document.getElementById('suggBox').innerHTML = data.message;
+        })
+        .catch(function(error) {
+            console.error('Suggestions loading error:', error);
+            document.getElementById('suggBox').textContent = 'No suggestions available: ' + error.message;
+        });
+    }
+    
+    
+    
+    
+    // Handle Add Friend button clicks
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.add-friend-btn')) {
+            e.preventDefault();
+            const button = e.target.closest('.add-friend-btn');
+            const username = button.getAttribute('data-username');
+            
+            // Disable button to prevent multiple clicks
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Sending...';
+            
+            // Get CSRF token
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                             document.querySelector('meta[name=csrf-token]')?.getAttribute('content') ||
+                             '{{ csrf_token }}';
+            
+            // Send friend request
+            fetch(`/friend-request/${username}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    button.innerHTML = '<i class="fas fa-check me-1"></i>Sent!';
+                    button.classList.remove('btn-outline-primary');
+                    button.classList.add('btn-success');
+                    button.title = 'Friend request sent!';
+                    
+                    // Show success message
+                    const alert = document.createElement('div');
+                    alert.className = 'alert alert-success alert-dismissible fade show mt-2';
+                    alert.innerHTML = `
+                        Friend request sent to ${username}!
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    `;
+                    button.closest('.col-12').appendChild(alert);
+                } else {
+                    button.innerHTML = '<i class="fas fa-user-plus me-1"></i>Add';
+                    button.disabled = false;
+                    alert('Error sending friend request: ' + (data.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                button.innerHTML = '<i class="fas fa-user-plus me-1"></i>Add';
+                button.disabled = false;
+                alert('Error sending friend request. Please try again.');
+            });
+        }
+    });
+    
+    // Initialize everything
+    setTimeout(function() {
+        loadWeather();
+        loadSuggestions();
+    }, 500); // Small delay to ensure everything is ready
+    
+    console.log('Initialization complete');
+});
+</script>
+{% endblock %}

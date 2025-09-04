@@ -1,0 +1,38 @@
+{% extends "events/base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Upcoming Events</h3>
+  <div>
+    <a class="btn btn-outline-success me-2" href="{% url 'discover_users' %}">
+      <i class="fas fa-user-plus"></i> Find Friends
+    </a>
+    <a class="btn btn-primary" href="{% url 'event_create' %}">+ New Event</a>
+  </div>
+</div>
+
+{% if events %}
+  <div class="row g-3">
+  {% for ev in events %}
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <span class="badge text-bg-success badge-pill">{{ ev.sport.icon }} {{ ev.sport.display_name }}</span>
+            <small class="text-muted">{{ ev.datetime|date:"M d, Y H:i" }}</small>
+          </div>
+          <h5 class="mt-2 mb-1"><a href="{% url 'event_detail' ev.pk %}">{{ ev.location_text_display }}</a></h5>
+          <div class="text-muted mb-2">
+            {% if ev.is_indoor_display %}Indoor{% else %}Outdoor{% endif %} • 
+            {{ ev.participants.count }}{% if ev.max_participants %}/{{ ev.max_participants }}{% endif %} going
+            {% if ev.is_full %}<span class="badge bg-danger ms-1">Full</span>{% endif %}
+          </div>
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'event_detail' ev.pk %}">View</a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="alert alert-info">No events yet. <a href="{% url 'event_create' %}">Create the first one</a>!</div>
+{% endif %}
+{% endblock %}

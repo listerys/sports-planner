@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: green-sports-planner
+    runtime: python
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    startCommand: gunicorn green_sports_planner.wsgi:application
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: 0
+      - key: ALLOWED_HOSTS
+        value: green-sports-planner.onrender.com
+      - key: DATABASE_URL
+        fromDatabase:
+          name: green-sports-db
+          property: connectionString
+
+  - type: web
+    name: green-sports-api
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn fastapi_service.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: FASTAPI_BASE_URL
+        value: https://green-sports-api.onrender.com
+
+databases:
+  - name: green-sports-db
+    databaseName: green_sports_planner
+    user: green_sports_user

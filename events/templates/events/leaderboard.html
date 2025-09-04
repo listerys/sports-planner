@@ -1,0 +1,174 @@
+{% extends 'events/base.html' %}
+{% load static %}
+
+{% block title %}Leaderboard{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2>🏆 Leaderboards</h2>
+            <p class="text-muted">See who's leading the way in the Green Sports community!</p>
+        </div>
+    </div>
+    
+    <div class="row mt-4">
+        <!-- Most Active Participants -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">🏃‍♂️ Most Active Participants</h5>
+                </div>
+                <div class="card-body">
+                    {% if most_active %}
+                        {% for profile in most_active %}
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="me-3">
+                                    {% if forloop.first %}
+                                        <span class="fs-4">🥇</span>
+                                    {% elif forloop.counter == 2 %}
+                                        <span class="fs-4">🥈</span>
+                                    {% elif forloop.counter == 3 %}
+                                        <span class="fs-4">🥉</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ forloop.counter }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <a href="{% url 'profile_view' profile.user.username %}" class="text-decoration-none">
+                                            {{ profile.user.get_full_name|default:profile.user.username }}
+                                        </a>
+                                    </h6>
+                                    <small class="text-muted">{{ profile.events_attended }} events attended</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No data available yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Most Eco-Friendly -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">🌱 Most Eco-Friendly</h5>
+                </div>
+                <div class="card-body">
+                    {% if eco_friendly %}
+                        {% for profile in eco_friendly %}
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="me-3">
+                                    {% if forloop.first %}
+                                        <span class="fs-4">🥇</span>
+                                    {% elif forloop.counter == 2 %}
+                                        <span class="fs-4">🥈</span>
+                                    {% elif forloop.counter == 3 %}
+                                        <span class="fs-4">🥉</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ forloop.counter }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <a href="{% url 'profile_view' profile.user.username %}" class="text-decoration-none">
+                                            {{ profile.user.get_full_name|default:profile.user.username }}
+                                        </a>
+                                    </h6>
+                                    <small class="text-muted">{{ profile.carbon_saved_kg|floatformat:1 }} kg CO₂ saved</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No data available yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Most Event Creators -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">🎯 Most Event Creators</h5>
+                </div>
+                <div class="card-body">
+                    {% if most_creators %}
+                        {% for profile in most_creators %}
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="me-3">
+                                    {% if forloop.first %}
+                                        <span class="fs-4">🥇</span>
+                                    {% elif forloop.counter == 2 %}
+                                        <span class="fs-4">🥈</span>
+                                    {% elif forloop.counter == 3 %}
+                                        <span class="fs-4">🥉</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ forloop.counter }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1">
+                                        <a href="{% url 'profile_view' profile.user.username %}" class="text-decoration-none">
+                                            {{ profile.user.get_full_name|default:profile.user.username }}
+                                        </a>
+                                    </h6>
+                                    <small class="text-muted">{{ profile.events_created }} events created</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No data available yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Achievement Categories -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5 class="mb-0">🏆 Achievement Categories</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="p-3 border rounded">
+                                <div class="fs-1 mb-2">🏃‍♂️</div>
+                                <h6>Participation</h6>
+                                <small class="text-muted">Attend events regularly</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="p-3 border rounded">
+                                <div class="fs-1 mb-2">🌱</div>
+                                <h6>Eco-Friendly</h6>
+                                <small class="text-muted">Use sustainable transport</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="p-3 border rounded">
+                                <div class="fs-1 mb-2">👥</div>
+                                <h6>Social</h6>
+                                <small class="text-muted">Connect with others</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="p-3 border rounded">
+                                <div class="fs-1 mb-2">🎯</div>
+                                <h6>Skill</h6>
+                                <small class="text-muted">Improve your abilities</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
