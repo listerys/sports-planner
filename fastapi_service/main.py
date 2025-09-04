@@ -25,6 +25,11 @@ app.add_middleware(
 def health():
     return {"ok": True}
 
+# Additional health endpoint for platform checks
+@app.get("/healthz")
+def healthz():
+    return {"status": "healthy"}
+
 @app.get("/weather/{lat_lon}/{iso}", response_model=WeatherResponse)
 async def weather(lat_lon: str, iso: str):
     try:

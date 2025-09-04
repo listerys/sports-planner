@@ -1,8 +1,17 @@
 #!/bin/bash
 
-# Wait for database to be ready
-echo "Waiting for database..."
-sleep 5
+wait_for_db() {
+  echo "Waiting for database to be ready..."
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    python manage.py migrate --check >/dev/null 2>&1 && return 0
+    echo "Attempt $i: DB not ready, retrying in 5s..."
+    sleep 5
+  done
+  echo "DB still not ready, proceeding anyway..."
+  return 0
+}
+
+wait_for_db
 
 # Run migrations
 echo "Running migrations..."
@@ -29,6 +38,6 @@ python manage.py populate_sports || true
 python manage.py populate_transport_modes || true
 python manage.py populate_achievements || true
 
-# Start the application
-echo "Starting application..."
-exec gunicorn green_sports_planner.wsgi:application --bind 0.0.0.0:$PORT
+# Start the application with ASGI (Django + FastAPI mounted)
+echo "Starting ASGI application..."
+exec uvicorn green_sports_planner.asgi:application --host 0.0.0.0 --port ${PORT:-8000}
